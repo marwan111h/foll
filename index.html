@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Bot Control Center</title>
+    <style>
+        body { background: #0d1117; color: white; font-family: Arial; text-align: center; padding: 20px; }
+        .container { max-width: 900px; margin: auto; }
+        .controls { margin: 20px 0; }
+        button { padding: 15px 30px; margin: 5px; border: none; border-radius: 8px; font-size: 18px; cursor: pointer; }
+        .like { background: #e1306c; color: white; }
+        .follow { background: #1da1f2; color: white; }
+        .comment { background: #25d366; color: white; }
+        .stop { background: #dc3545; color: white; }
+        input, textarea { width: 80%; padding: 10px; margin: 10px 0; border-radius: 5px; }
+        .stats { display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; }
+        .stat-card { background: #161b22; padding: 20px; border-radius: 10px; min-width: 120px; }
+        .status { margin: 20px 0; padding: 15px; background: #161b22; border-radius: 10px; }
+        table { width: 100%; margin-top: 20px; border-collapse: collapse; }
+        th, td { padding: 8px; border-bottom: 1px solid #30363d; }
+        .green { color: #3fb950; }
+        .red { color: #f85149; }
+        .yellow { color: #d29922; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🤖 Bot Command Center</h1>
+
+        <div class="stats" id="stats"></div>
+
+        <div class="controls">
+            <input type="url" id="targetUrl" placeholder="Enter target URL (e.g. https://www.instagram.com/p/...)" />
+            <textarea id="commentText" placeholder="Comment text (for comment task only)"></textarea>
+        </div>
+
+        <div>
+            <button class="like" onclick="sendCommand('like')">❤️ Like</button>
+            <button class="follow" onclick="sendCommand('follow')">➕ Follow</button>
+            <button class="comment" onclick="sendCommand('comment')">💬 Comment</button>
+            <button class="stop" onclick="sendCommand('stop')">🛑 Stop All</button>
+        </div>
+
+        <div class="status" id="status">🟢 Waiting for command...</div>
+
+        <h2>📊 Recent Bots</h2>
+        <table id="botsTable">
+            <thead><tr><th>Username</th><th>Status</th><th>Last Message</th></tr></thead>
+            <tbody></tbody>
+        </table>
+    </div>
+
+    <script>
+        async function sendCommand(type) {
+            const url = document.getElementById('targetUrl').value;
+            const comment = document.getElementById('commentText').value.trim();
+
+            if (type !== 'stop' && !url) { alert('Enter target URL first!'); return; }
+
+            const body = type === 'stop' ? { stop: true } : { type, url, comment };
+            await fetch('/command', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
+            document.getElementById('status').innerHTML = type === 'stop'
+                ? '🛑 Stopped all bots'
+                : `🚀 Sending <b>${type}</b> to all bots on <b>${url}</b>`;
+        }
+
+        async function updateDashboard() {
+            const res = await fetch('/dashboard');
+            const data = await res.json();
+
+            document.getElementById('stats').innerHTML = `
+                <div class="stat-card">📦 Total<br><b>${data.total}</b></div>
+                <div class="stat-card">🟢 Idle<br><b>${data.idle}</b></div>
+                <div class="stat-card">🔄 Working<br><b class="yellow">${data.working}</b></div>
+                <div class="stat-card">✅ Done<br><b class="green">${data.done}</b></div>
+                <div class="stat-card">❌ Failed<br><b class="red">${data.failed}</b></div>
+            `;
+
+            const tbody = document.querySelector('#botsTable tbody');
+            tbody.innerHTML = data.bots.map(b => `
+                <tr>
+                    <td>${b.username}</td>
+                    <td class="${b.status === 'done' ? 'green' : b.status === 'failed' ? 'red' : 'yellow'}">${b.status}</td>
+                    <td>${b.lastMessage || '-'}</td>
+                </tr>
+            `).join('');
+        }
+
+        setInterval(updateDashboard, 3000);
+        updateDashboard();
+    </script>
+</body>
+</html>
